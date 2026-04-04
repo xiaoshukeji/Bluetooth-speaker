@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>手机蓝牙扩音器</title>
+    <title>树融蓝牙喇叭</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
     <main class="app">
       <section class="card">
-        <h1>手机蓝牙扩音器</h1>
+        <h1>树融蓝牙喇叭</h1>
         <p class="subtitle">
           网页实时采集手机麦克风，并播放到手机当前音频输出（连接蓝牙音箱后即为蓝牙播放）。
         </p>
@@ -17,6 +17,17 @@
         <div class="controls">
           <button id="startBtn" class="primary">开始扩音</button>
           <button id="stopBtn" disabled>停止</button>
+        </div>
+
+        <div class="device-wrap">
+          <label for="micSelect">麦克风输入</label>
+          <div class="device-row">
+            <select id="micSelect">
+              <option value="auto">自动选择（优先手机麦克风）</option>
+            </select>
+            <button id="refreshDevicesBtn" type="button">刷新设备</button>
+          </div>
+          <p class="device-tip">如果看到音箱麦克风被选中，可手动改为“手机/内置麦克风”。</p>
         </div>
 
         <label class="gain-wrap" for="gainRange">
@@ -45,6 +56,8 @@
             提示：请使用 HTTPS 或 localhost；移动端浏览器通常不支持网页手动切换输出设备，音频输出由系统控制。
           </p>
         </details>
+
+        <p class="support">由树融科技提供技术支持</p>
       </section>
     </main>
     <script src="./app.js"></script>

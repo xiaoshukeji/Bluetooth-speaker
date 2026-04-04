@@ -4,6 +4,8 @@ const gainRange = document.getElementById("gainRange");
 const gainValue = document.getElementById("gainValue");
 const statusEl = document.getElementById("status");
 const meterBar = document.getElementById("meterBar");
+const micSelect = document.getElementById("micSelect");
+const refreshDevicesBtn = document.getElementById("refreshDevicesBtn");
 
 let audioContext;
 let micStream;
@@ -11,6 +13,14 @@ let micSource;
 let gainNode;
 let analyserNode;
 let rafId;
+let audioInputDevices = [];
+
+const BASE_AUDIO_CONSTRAINTS = {
+  channelCount: 1,
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: false,
+};
 
 function getLegacyGetUserMedia() {
   return (
@@ -46,6 +56,148 @@ function isSecureForMic() {
 
 function setStatus(text) {
   statusEl.textContent = `状态：${text}`;
+}
+
+function buildMediaConstraints(deviceId) {
+  const audio = { ...BASE_AUDIO_CONSTRAINTS };
+  if (deviceId) {
+    audio.deviceId = { exact: deviceId };
+  }
+  return { audio, video: false };
+}
+
+function normalizeLabel(text) {
+  return (text || "").toLowerCase();
+}
+
+function scoreAudioInputLabel(label) {
+  const text = normalizeLabel(label);
+  if (!text) return 0;
+
+  const avoidWords = [
+    "bluetooth",
+    "airpods",
+    "buds",
+    "headset",
+    "earphone",
+    "hands-free",
+    "handsfree",
+    "wireless",
+    "蓝牙",
+    "耳机",
+  ];
+  const preferWords = ["phone", "built-in", "builtin", "internal", "内置", "手机", "麦克风"];
+
+  let score = 0;
+  avoidWords.forEach((word) => {
+    if (text.includes(word)) score -= 100;
+  });
+  preferWords.forEach((word) => {
+    if (text.includes(word)) score += 25;
+  });
+  if (text.includes("default")) score += 5;
+
+  return score;
+}
+
+function getDeviceLabel(device, index) {
+  return device.label || `麦克风 ${index + 1}`;
+}
+
+function pickPreferredInputDevice(devices) {
+  if (!devices.length) return null;
+  const ranked = [...devices].sort((a, b) => {
+    const scoreDiff = scoreAudioInputLabel(b.label) - scoreAudioInputLabel(a.label);
+    if (scoreDiff !== 0) return scoreDiff;
+    return (a.label || "").length - (b.label || "").length;
+  });
+  return ranked[0];
+}
+
+function setMicSelectOptions(devices) {
+  const previousValue = micSelect.value || "auto";
+  micSelect.innerHTML = "";
+
+  const autoOption = document.createElement("option");
+  autoOption.value = "auto";
+  autoOption.textContent = "自动选择（优先手机麦克风）";
+  micSelect.appendChild(autoOption);
+
+  devices.forEach((device, index) => {
+    const option = document.createElement("option");
+    option.value = device.deviceId;
+    option.textContent = getDeviceLabel(device, index);
+    micSelect.appendChild(option);
+  });
+
+  const hasPrevious = [...micSelect.options].some((opt) => opt.value === previousValue);
+  micSelect.value = hasPrevious ? previousValue : "auto";
+}
+
+async function getAudioInputDevices() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+    return [];
+  }
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  return devices.filter((item) => item.kind === "audioinput");
+}
+
+async function refreshAudioInputDevices(options = {}) {
+  const { ensurePermission = false } = options;
+  let tempStream;
+
+  try {
+    if (ensurePermission && !micStream) {
+      tempStream = await getUserMediaCompat(buildMediaConstraints());
+    }
+
+    audioInputDevices = await getAudioInputDevices();
+    setMicSelectOptions(audioInputDevices);
+  } finally {
+    if (tempStream) {
+      tempStream.getTracks().forEach((track) => track.stop());
+    }
+  }
+}
+
+function getSelectedDeviceId() {
+  if (!micSelect || micSelect.value === "auto") return null;
+  return micSelect.value;
+}
+
+function getDeviceLabelById(deviceId) {
+  const found = audioInputDevices.find((item) => item.deviceId === deviceId);
+  return found ? found.label : "";
+}
+
+async function openPreferredMicStream() {
+  const initialStream = await getUserMediaCompat(buildMediaConstraints());
+  let resultStream = initialStream;
+  let note = "";
+
+  await refreshAudioInputDevices();
+
+  const manualDeviceId = getSelectedDeviceId();
+  const autoPreferred = pickPreferredInputDevice(audioInputDevices);
+  const targetDeviceId = manualDeviceId || (autoPreferred && autoPreferred.deviceId);
+
+  if (targetDeviceId && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    try {
+      const targetedStream = await getUserMediaCompat(buildMediaConstraints(targetDeviceId));
+      initialStream.getTracks().forEach((track) => track.stop());
+      resultStream = targetedStream;
+    } catch (error) {
+      console.warn("无法强制切换到目标麦克风，已回退默认输入:", error);
+      note = "（设备锁定失败，已回退默认输入）";
+    }
+  }
+
+  const activeTrack = resultStream.getAudioTracks()[0];
+  const settings = activeTrack && activeTrack.getSettings ? activeTrack.getSettings() : {};
+  const activeId = settings.deviceId || targetDeviceId || "";
+  const activeLabel = getDeviceLabelById(activeId) || activeTrack.label || "未知麦克风";
+
+  return { stream: resultStream, activeLabel, note };
 }
 
 function updateGain() {
@@ -93,15 +245,8 @@ async function startAmplifier() {
   setStatus("正在请求麦克风权限...");
 
   try {
-    micStream = await getUserMediaCompat({
-      audio: {
-        channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: false,
-      },
-      video: false,
-    });
+    const { stream, activeLabel, note } = await openPreferredMicStream();
+    micStream = stream;
 
     audioContext = new window.AudioContext({ latencyHint: "interactive" });
     await audioContext.resume();
@@ -118,7 +263,7 @@ async function startAmplifier() {
     analyserNode.connect(audioContext.destination);
 
     stopBtn.disabled = false;
-    setStatus("扩音中（请保持手机音频输出为蓝牙）");
+    setStatus(`扩音中（当前输入：${activeLabel}）${note}`);
     drawMeter();
   } catch (error) {
     console.error(error);
@@ -169,9 +314,39 @@ function stopAmplifier() {
   setStatus("已停止");
 }
 
+async function handleRefreshDevices() {
+  refreshDevicesBtn.disabled = true;
+  try {
+    await refreshAudioInputDevices({ ensurePermission: true });
+    if (audioInputDevices.length) {
+      setStatus("设备列表已刷新，可手动选择手机/内置麦克风");
+    } else {
+      setStatus("未读取到音频输入设备，请检查浏览器权限");
+    }
+  } catch (error) {
+    console.error(error);
+    setStatus(`刷新设备失败：${error.message || "请重试"}`);
+  } finally {
+    refreshDevicesBtn.disabled = false;
+  }
+}
+
 gainRange.addEventListener("input", updateGain);
 startBtn.addEventListener("click", startAmplifier);
 stopBtn.addEventListener("click", stopAmplifier);
+refreshDevicesBtn.addEventListener("click", handleRefreshDevices);
 
 window.addEventListener("beforeunload", stopAmplifier);
 updateGain();
+
+if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+  micSelect.disabled = true;
+  refreshDevicesBtn.disabled = true;
+} else {
+  refreshAudioInputDevices().catch(() => {});
+  if (navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener("devicechange", () => {
+      refreshAudioInputDevices().catch(() => {});
+    });
+  }
+}

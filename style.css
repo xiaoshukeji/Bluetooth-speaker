@@ -1,11 +1,12 @@
 :root {
-  --bg: #08111d;
-  --card: #102338;
-  --text: #e9f2ff;
-  --muted: #a8b9d1;
-  --accent: #2cc0ff;
-  --danger: #ff6b6b;
-  --ok: #54e38e;
+  --bg: #eef5ff;
+  --card: #ffffff;
+  --text: #10233f;
+  --muted: #5d6f89;
+  --accent: #1677ff;
+  --danger: #df4d4d;
+  --ok: #21b36a;
+  --border: #d7e3f5;
 }
 
 * {
@@ -15,7 +16,7 @@
 body {
   margin: 0;
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  background: radial-gradient(circle at 20% 0%, #18375c, var(--bg) 45%, #060c15);
+  background: radial-gradient(circle at 0% 0%, #dcecff, var(--bg) 55%, #f8fbff);
   color: var(--text);
   min-height: 100vh;
 }
@@ -29,11 +30,11 @@ body {
 
 .card {
   width: min(760px, 100%);
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 18px;
   padding: 24px;
-  backdrop-filter: blur(6px);
+  box-shadow: 0 16px 40px rgba(17, 61, 130, 0.12);
 }
 
 h1 {
@@ -68,14 +69,14 @@ button:disabled {
 
 button.primary {
   background: var(--accent);
-  color: #02223a;
+  color: #ffffff;
   font-weight: 700;
 }
 
 #stopBtn {
-  background: rgba(255, 107, 107, 0.16);
-  color: #ffd7d7;
-  border: 1px solid rgba(255, 107, 107, 0.6);
+  background: #fff5f5;
+  color: #a02727;
+  border: 1px solid #f3bcbc;
 }
 
 .gain-wrap {
@@ -83,6 +84,43 @@ button.primary {
   grid-template-columns: 1fr;
   gap: 8px;
   margin-bottom: 16px;
+}
+
+.device-wrap {
+  margin-bottom: 16px;
+}
+
+.device-wrap label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+
+.device-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+#micSelect {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  padding: 10px;
+}
+
+#refreshDevicesBtn {
+  border: 1px solid var(--border);
+  background: #f6f9ff;
+  color: var(--text);
+}
+
+.device-tip {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
 }
 
 #gainRange {
@@ -107,7 +145,7 @@ button.primary {
   height: 14px;
   border-radius: 999px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.12);
+  background: #e7eefc;
 }
 
 .meter-bar {
@@ -120,12 +158,13 @@ button.primary {
 .status {
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
+  background: #f2f7ff;
+  border: 1px solid var(--border);
   margin: 0 0 14px;
 }
 
 details {
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  border-top: 1px solid var(--border);
   padding-top: 12px;
   color: var(--muted);
 }
@@ -138,4 +177,16 @@ details ol {
 .tip {
   margin: 0;
   font-size: 0.95rem;
+}
+
+.support {
+  margin: 14px 0 0;
+  color: #436088;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 640px) {
+  .device-row {
+    grid-template-columns: 1fr;
+  }
 }
